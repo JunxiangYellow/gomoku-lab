@@ -5,6 +5,7 @@ from __future__ import annotations
 import unittest
 
 from gomoku import BLACK, WHITE
+from gomoku.ai import AI
 from gomoku.board import Board
 from gomoku.cli import (
     format_coordinate,
@@ -13,6 +14,7 @@ from gomoku.cli import (
     render_board,
     result_text,
     run_game,
+    select_difficulty,
     select_mode,
     status_text,
 )
@@ -98,16 +100,28 @@ class ModeTest(unittest.TestCase):
         self.assertEqual(mode, MODE_PVP)
         self.assertIn("1. 双人对战", output)
 
-    def test_select_pve_is_not_implemented(self) -> None:
+    def test_select_pve(self) -> None:
         output: list[str] = []
         mode = select_mode(scripted_input(["2"]), output.append)
-        self.assertIsNone(mode)
-        self.assertIn("人机模式将在后续版本实现。", output)
+        self.assertEqual(mode, MODE_PVE)
+        self.assertIn("2. 人机对战", output)
 
     def test_select_retries_then_eof(self) -> None:
         output: list[str] = []
         self.assertIsNone(select_mode(scripted_input(["x"]), output.append))
         self.assertIn("错误: 请输入 1 或 2", output)
+
+
+class DifficultyTest(unittest.TestCase):
+    def test_difficulty_choices(self) -> None:
+        for answer, expected in [("1", "easy"), ("2", "medium"), ("", "medium"), ("3", "hard")]:
+            output: list[str] = []
+            self.assertEqual(select_difficulty(scripted_input([answer]), output.append), expected)
+
+    def test_difficulty_retries_then_eof(self) -> None:
+        output: list[str] = []
+        self.assertIsNone(select_difficulty(scripted_input(["x"]), output.append))
+        self.assertIn("错误: 请输入 1、2 或 3", output)
 
 
 class GameLoopTest(unittest.TestCase):
@@ -178,15 +192,67 @@ class GameLoopTest(unittest.TestCase):
         self.assertEqual(run_game(game, scripted_input(["quit"]), output.append), 0)
         self.assertIn("黑棋获胜", "\n".join(output))
 
+    def test_pve_ai_moves_after_human(self) -> None:
+        game = Game(MODE_PVE)
+        ai = AI(WHITE, "hard", rng=1)
+        output: list[str] = []
+        self.assertEqual(run_game(game, scripted_input(["H8", "quit"]), output.append, ai), 0)
+        self.assertEqual(len(game.history), 2)
+        self.assertIn("AI 落子", "\n".join(output))
+
+    def test_pve_undo_removes_human_and_ai_pair(self) -> None:
+        game = Game(MODE_PVE)
+        ai = AI(WHITE, "hard", rng=1)
+        output: list[str] = []
+        self.assertEqual(
+            run_game(game, scripted_input(["H8", "undo", "quit"]), output.append, ai), 0
+        )
+        self.assertEqual(game.history, [])
+        self.assertEqual(game.current_player, BLACK)
+        self.assertIn("已悔棋", "\n".join(output))
+
+    def test_pve_default_ai(self) -> None:
+        game = Game(MODE_PVE)
+        output: list[str] = []
+        self.assertEqual(run_game(game, scripted_input(["H8", "quit"]), output.append), 0)
+        self.assertEqual(len(game.history), 2)
+
     def test_main_pvp_and_quit(self) -> None:
         output: list[str] = []
         self.assertEqual(main(scripted_input(["1", "quit"]), output.append), 0)
         self.assertIn("Gomoku Lab", output)
 
-    def test_main_pve_and_cancel(self) -> None:
+    def test_main_pve_and_cancel_difficulty(self) -> None:
         output: list[str] = []
         self.assertEqual(main(scripted_input(["2"]), output.append), 0)
-        self.assertIn("人机模式将在后续版本实现。", output)
+        self.assertIn("1. 简单", output)
+
+    def test_main_pve_with_difficulty(self) -> None:
+        output: list[str] = []
+        self.assertEqual(main(scripted_input(["2", "3", "quit"]), output.append), 0)
+        self.assertIn("3. 困难", output)
+
+    def test_pve_ai_returns_no_move(self) -> None:
+        game = Game(MODE_PVE)
+
+        class NullAI:
+            def choose_move(self, board):
+                return None
+
+        output: list[str] = []
+        self.assertEqual(run_game(game, scripted_input(["H8", "quit"]), output.append, NullAI()), 0)
+        self.assertIn("AI 没有合法落点", "\n".join(output))
+
+    def test_pve_ai_returns_occupied_point(self) -> None:
+        game = Game(MODE_PVE)
+
+        class BadAI:
+            def choose_move(self, board):
+                return (7, 7)
+
+        output: list[str] = []
+        self.assertEqual(run_game(game, scripted_input(["H8", "quit"]), output.append, BadAI()), 0)
+        self.assertIn("AI 落子失败", "\n".join(output))
 
     def test_main_eof(self) -> None:
         output: list[str] = []
