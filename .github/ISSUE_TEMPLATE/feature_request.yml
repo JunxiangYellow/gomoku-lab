@@ -1,0 +1,49 @@
+name: Feature 需求
+description: 提出一个可验收的新功能
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请先说明目标和使用场景，再写验收标准。范围越大，越需要拆成多个 Issue。
+
+  - type: textarea
+    id: background
+    attributes:
+      label: 背景与目标
+      description: 为什么要做这个功能？
+    validations:
+      required: true
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: 范围
+      description: 这个 Issue 具体包含什么。
+    validations:
+      required: true
+
+  - type: textarea
+    id: non_goals
+    attributes:
+      label: 非目标
+      description: 明确这次不做什么，避免范围膨胀。
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 验收标准
+      placeholder: |
+        - [ ] ...
+        - [ ] ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: risks
+    attributes:
+      label: 设计 / 风险
+      description: 已知的技术风险、兼容性影响或备选方案。
