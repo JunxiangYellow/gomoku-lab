@@ -1,0 +1,43 @@
+name: Task / Chore
+description: 工程、文档、CI、维护或发布任务
+title: "[Task] "
+labels: ["chore"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        用于不适合归为 Bug 或 Feature 的工作，例如工程改造、文档、CI、依赖和发布。
+
+  - type: textarea
+    id: background
+    attributes:
+      label: 背景
+    validations:
+      required: true
+
+  - type: textarea
+    id: tasks
+    attributes:
+      label: 任务清单
+      placeholder: |
+        - [ ] ...
+        - [ ] ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 验收标准
+      placeholder: |
+        - [ ] CI 通过
+        - [ ] 文档更新
+        - [ ] 相关 Issue 验收项完成
+    validations:
+      required: true
+
+  - type: textarea
+    id: impact
+    attributes:
+      label: 影响范围
+      description: 会影响哪些模块、流程或用户。
