@@ -4,7 +4,7 @@
 
 ## 当前状态
 
-工程骨架和 CI 已建立；棋盘、CLI 对局、基础 AI 将按 `docs/07-backlog.md` 的 Issue 逐个实现。
+工程骨架、CI、棋盘与胜负判断、双人 CLI 已完成；基础 AI 将按 `docs/07-backlog.md` 的 Issue 继续实现。
 
 ## 安装
 
@@ -21,7 +21,7 @@ python -m gomoku
 gomoku
 ```
 
-当前只显示启动占位信息；完整对局在后续版本实现。
+启动后先选择模式：`1` 双人对战，`2` 人机对战（尚未实现）。双人模式输入坐标如 `H8`，也可使用 `undo`、`restart`、`quit`、`help`。棋局结束后只能 `restart` 或 `quit`。
 
 ## 测试
 
