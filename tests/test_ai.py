@@ -1,12 +1,13 @@
-"""Tests for the Level 1 AI."""
+"""Tests for the Level 1 and Level 2 AI."""
 
 from __future__ import annotations
 
 import random
 import unittest
+from unittest.mock import patch
 
 from gomoku import BLACK, WHITE
-from gomoku.ai import AI
+from gomoku.ai import AI, WIN_SCORE
 from gomoku.board import Board
 
 
@@ -88,6 +89,92 @@ class AITest(unittest.TestCase):
             AI(0)
         with self.assertRaises(ValueError):
             AI(BLACK, "impossible")
+
+    def test_search_config_by_difficulty(self) -> None:
+        self.assertEqual(AI(BLACK, "easy").depth, 0)
+        self.assertEqual(AI(BLACK, "medium").depth, 2)
+        self.assertEqual(AI(BLACK, "hard").depth, 3)
+
+    def test_medium_and_hard_find_two_step_threat(self) -> None:
+        board = board_with(
+            [(7, 7, BLACK), (7, 8, BLACK), (7, 9, BLACK), (5, 5, WHITE), (5, 6, WHITE)]
+        )
+        for difficulty in ("medium", "hard"):
+            move = AI(BLACK, difficulty, rng=7).choose_move(board)
+            self.assertIn(move, {(7, 6), (7, 10)})
+
+    def test_time_budget_zero_still_returns_legal_move(self) -> None:
+        board = board_with([(7, 7, BLACK)])
+        ai = AI(WHITE, "hard", rng=7, time_budget=0.0)
+        move = ai.choose_move(board)
+        self.assertIsNotNone(move)
+        self.assertTrue(board.is_empty(*move))
+
+    def test_node_budget_still_returns_legal_move(self) -> None:
+        board = board_with([(7, 7, BLACK)])
+        ai = AI(WHITE, "medium", rng=7, max_nodes=1)
+        move = ai.choose_move(board)
+        self.assertIsNotNone(move)
+        self.assertTrue(board.is_empty(*move))
+
+    def test_root_search_checks_budget_before_first_move(self) -> None:
+        board = board_with([(7, 7, BLACK)])
+        ai = AI(WHITE, "medium", rng=7, time_budget=0.0)
+        scored = [(0.0, 7, 8), (0.0, 6, 8)]
+        self.assertEqual(ai._search(board, scored), (7, 8))
+
+    def test_root_search_breaks_after_negamax_timeout(self) -> None:
+        board = board_with([(7, 7, BLACK)])
+        ai = AI(WHITE, "medium", rng=7, time_budget=0.1)
+        scored = [(0.0, 7, 8), (0.0, 6, 8)]
+        with patch("gomoku.ai.time.monotonic", side_effect=[0.0, 0.0, 1.0]):
+            ai._search(board, scored)
+        self.assertTrue(ai._timed_out)
+
+    def test_negamax_terminal_and_no_candidates(self) -> None:
+        board = board_with([(7, col, BLACK) for col in range(7, 12)])
+        ai = AI(WHITE, "medium", rng=7)
+        self.assertEqual(
+            ai._negamax(board, 1, -float("inf"), float("inf"), WHITE, (7, 11), 1),
+            -WIN_SCORE + 1,
+        )
+        full = Board(4)
+        for row in range(4):
+            for col in range(4):
+                full.place(row, col, BLACK)
+        self.assertEqual(ai._negamax(full, 1, -float("inf"), float("inf"), BLACK, None, 0), 0)
+
+    def test_negamax_finds_winning_move(self) -> None:
+        board = board_with([(7, 6, WHITE)] + [(7, col, BLACK) for col in range(7, 11)])
+        ai = AI(BLACK, "medium", rng=7)
+        score = ai._negamax(board, 1, -float("inf"), float("inf"), BLACK, None, 0)
+        self.assertGreaterEqual(score, WIN_SCORE - 1)
+
+    def test_negamax_returns_zero_when_budget_exhausted(self) -> None:
+        board = board_with([(7, 7, BLACK)])
+        ai = AI(WHITE, "medium", rng=7)
+        ai._deadline = 0.0
+        self.assertEqual(ai._negamax(board, 1, -float("inf"), float("inf"), WHITE, None, 0), 0)
+        self.assertTrue(ai._timed_out)
+
+    def test_negamax_returns_alpha_after_child_timeout(self) -> None:
+        board = board_with([(7, 7, BLACK)])
+        ai = AI(WHITE, "medium", rng=7, time_budget=0.1)
+        with patch("gomoku.ai.time.monotonic", side_effect=[0.0, 0.0, 1.0]):
+            ai._start_clock()
+            ai._negamax(board, 2, -float("inf"), float("inf"), WHITE, None, 0)
+        self.assertTrue(ai._timed_out)
+
+    def test_clock_and_budget_flags(self) -> None:
+        ai = AI(WHITE, "medium", rng=7, time_budget=0.0)
+        ai._start_clock()
+        self.assertIsNotNone(ai._deadline)
+        ai._deadline = 0.0
+        self.assertTrue(ai._budget_exhausted())
+        ai._deadline = None
+        ai.max_nodes = 1
+        ai._nodes = 1
+        self.assertTrue(ai._budget_exhausted())
 
 
 if __name__ == "__main__":
